@@ -161,7 +161,7 @@
     --crust:#3A2314;
     --crust-mid:#6B4226;
     --wheat:#C9A227;
-    --ember:#C15C39;
+    --ember:#9A4426;
     --line: rgba(58,35,20,0.14);
     --radius: 3px;
   }
@@ -551,7 +551,7 @@ z-index:5;
 
 <footer>
   ALWAYS BREADY — DUBAI, UAE — ORDERS CONFIRMED VIA <span id="footerChannels">PHONE / WHATSAPP / MESSENGER</span>
-</footer>
+<nav class="legal-links" aria-label="Legal" style="margin-top:8px;font-size:12px;letter-spacing:normal;text-transform:none"><a href="policies.html#privacy" style="color:inherit">Privacy policy</a> · <a href="policies.html#terms" style="color:inherit">Terms</a> · <a href="policies.html#cookies" style="color:inherit">Cookies</a> · <a href="policies.html#refunds" style="color:inherit">Refunds</a></nav></footer>
 
 <!-- Cart Drawer -->
 <div class="overlay" id="overlay"></div>
@@ -976,9 +976,9 @@ z-index:5;
     const controlsHtml = p.soldOut
       ? `<span class="item-sold-out-label">Sold out today</span>`
       : `<div class="qty-control" data-id="${p.id}">
-        <button class="qty-minus" data-id="${p.id}">−</button>
+        <button class="qty-minus" data-id="${p.id}" aria-label="One less">−</button>
         <span class="menu-qty mono" id="menuQty-${p.id}">0</span>
-        <button class="qty-plus" data-id="${p.id}">+</button>
+        <button class="qty-plus" data-id="${p.id}" aria-label="One more">+</button>
         </div>`;
     rest.innerHTML = `
       <h3>${p.name}</h3>
@@ -1211,9 +1211,9 @@ z-index:5;
           <div class="cart-item-info">
             <h4>${p.name}</h4>
             <div class="qty-row">
-              <button class="qty-btn" data-act="dec" data-id="${id}">&minus;</button>
+              <button class="qty-btn" data-act="dec" data-id="${id}" aria-label="One less">&minus;</button>
               <span class="qty-val mono">${qty}</span>
-              <button class="qty-btn" data-act="inc" data-id="${id}">+</button>
+              <button class="qty-btn" data-act="inc" data-id="${id}" aria-label="One more">+</button>
             </div>
             <button class="remove-link" data-act="rm" data-id="${id}">Remove</button>
           </div>
@@ -1544,9 +1544,9 @@ const sub = subtotal();
       return `<div class="cart-item">
         <div class="cart-item-info"><h4>${it.name}</h4>${stockNoteHtml}</div>
         <div class="qty-control" data-id="${it.id}">
-          <button class="box-qty-minus" data-id="${it.id}">&minus;</button>
+          <button class="box-qty-minus" data-id="${it.id}" aria-label="One less">&minus;</button>
           <span class="qty-val mono">${qty}</span>
-          <button class="box-qty-plus" data-id="${it.id}" ${atCap ? 'disabled' : ''}>+</button>
+          <button class="box-qty-plus" aria-label="One more" data-id="${it.id}" ${atCap ? 'disabled' : ''}>+</button>
         </div>
       </div>`;
     };
@@ -1639,5 +1639,7 @@ const sub = subtotal();
 </script>
 
 <script src="track.js" defer></script>
+<script>window.CONSENT={"business": "Always Bready", "targets": [{"before": "#confirmOrderBtn", "buttons": "#confirmOrderBtn", "what": "order"}]};</script>
+<script src="consent.js" defer></script>
 </body>
 </html>

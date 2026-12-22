@@ -1,0 +1,6 @@
+[functions.ab-send-email]
+verify_jwt = true
+
+# Resend calls this webhook; it checks the Resend (Svix) signature itself.
+[functions.ab-email-inbound]
+verify_jwt = false

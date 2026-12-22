@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Always Bready Mail</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600;700&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--cream:#FAF4E9;--card:#FFFDF8;--border:#EEDFC4;--border2:#E7D6B4;--brown-dark:#5C3A21;--brown-mid:#7A6248;--text:#4A3A26;--accent-dark:#8A5A1E;--red:#A3442B}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--cream);font:400 .95rem/1.5 Poppins,system-ui,sans-serif;color:var(--text)}
+h1,h2{font-family:Fraunces,serif;color:var(--brown-dark);margin:0;overflow-wrap:anywhere}h1{font-size:1.7rem}h2{font-size:1.3rem}
+.wrap{max-width:900px;margin:0 auto;padding:28px 18px 60px}
+header,.bar,.acts{display:flex;gap:10px;align-items:center;flex-wrap:wrap}header{justify-content:space-between;margin-bottom:20px}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;padding:9px 16px;border-radius:10px;border:1px solid var(--border2);background:var(--card);color:var(--brown-dark);font-weight:600;font-size:.87rem}
+button.main{background:var(--accent-dark);border-color:var(--accent-dark);color:#fff}button.on{background:var(--brown-dark);color:#fff}button.del{color:var(--red);margin-left:auto}
+button:disabled{opacity:.6}:focus-visible{outline:3px solid #C87F3D;outline-offset:2px}
+input,textarea,select{width:100%;padding:10px 12px;border:1px solid var(--border2);border-radius:10px;background:#fff}
+label{display:block;font-weight:500;font-size:.87rem;margin-top:14px}label>input,label>textarea,.from{margin-top:5px}
+.from{display:flex;align-items:center;gap:6px}.card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:20px;margin-top:16px}
+.bar input{flex:1 1 200px;width:auto}.bar select{width:auto}
+.row{display:block;width:100%;text-align:left;font-weight:400;padding:13px 16px;margin-top:8px;border-color:var(--border);overflow-wrap:anywhere}
+.row.unread{background:#fff;border-color:#C87F3D}.row.unread b,.row.unread .subj{font-weight:700}
+.top{display:flex;gap:8px;align-items:baseline}.top time{margin-left:auto;white-space:nowrap}.subj{display:block}
+small,.hint,time{color:var(--brown-mid);font-size:.8rem}.warn{background:#FBE6DF;color:#7E2F1B;border-radius:10px;padding:10px 14px;margin:14px 0}
+.text{white-space:pre-wrap;overflow-wrap:anywhere;margin:16px 0}iframe{width:100%;height:55vh;border:1px solid var(--border);border-radius:10px;background:#fff;margin:14px 0}
+.empty{text-align:center;color:var(--brown-mid);padding:40px 0}.login{max-width:380px;margin:10vh auto}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--brown-dark);color:#fff;padding:11px 18px;border-radius:10px;max-width:90vw}
+</style>
+</head>
+<body>
+<form class="card login" id="login" hidden>
+  <h1>Always Bready Mail</h1>
+  <label>Email<input type="email" name="email" autocomplete="username" required></label>
+  <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
+  <p class="warn" id="loginMsg" role="alert" hidden></p>
+  <button class="main" style="margin-top:18px;width:100%">Sign in</button>
+</form>
+<div class="wrap" id="app" hidden>
+  <header><h1>Always Bready Mail</h1><button id="out">Sign out</button></header>
+  <nav class="acts"><button data-tab="inbox">Inbox<span id="unread"></span></button><button data-tab="sent">Sent</button><button data-tab="write">Write email</button></nav>
+  <main>
+    <section id="inbox">
+      <div class="bar" style="margin-top:16px"><input type="search" id="q" aria-label="Search emails" placeholder="Search sender or subject">
+        <select id="filter" aria-label="Show"><option value="inbox">Inbox</option><option value="unread">Unread</option><option value="archived">Archived</option></select>
+        <button id="refresh">Refresh</button></div>
+      <div id="list"><p class="empty">Loading…</p></div>
+    </section>
+    <section id="read" class="card" hidden></section>
+    <section id="sent" hidden></section>
+    <form id="write" class="card" hidden>
+      <h2>Write email</h2><p class="hint" id="replying" hidden></p>
+      <label>Your name<input name="from_name" value="Always Bready" maxlength="80" required></label>
+      <label>From<span class="from"><input name="from_local" value="hello" pattern="[A-Za-z0-9]([A-Za-z0-9._\-]*[A-Za-z0-9])?" maxlength="64" required>@alwaysbready.me</span></label>
+      <label>To (separate several with commas)<input name="to" required></label>
+      <label>CC (optional)<input name="cc"></label>
+      <label>Subject<input name="subject" maxlength="200" required></label>
+      <label>Message<textarea name="body" rows="12" required></textarea></label>
+      <label>Attachments (10 MB total)<input type="file" name="files" multiple></label>
+      <div class="acts" style="margin-top:18px"><button class="main" id="send">Send email</button><button type="button" id="clear">Clear</button></div>
+    </form>
+  </main>
+</div>
+<div id="toast" role="status" hidden></div>
+<script>
+const DOMAIN = "@alwaysbready.me";
+const sb = supabase.createClient("https://ntohdxudxfggsmhxhvho.supabase.co", "sb_publishable_81P5_TSD4SuHALFDM4Ao-w_W7C5UkuI", { auth: { storageKey: "alwaysbready-mail" } });
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const when = (t) => new Date(t).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+let mails = null, replyId = null, timer, toastTimer, openSeq = 0;
+function toast(t) { $("#toast").textContent = t; $("#toast").hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => $("#toast").hidden = true, 5000); }
+function show(id) {
+  openSeq++;
+  ["inbox", "read", "sent", "write"].forEach((x) => $("#" + x).hidden = x !== id);
+  $$("[data-tab]").forEach((b) => b.classList.toggle("on", b.dataset.tab === (id === "read" ? "inbox" : id)));
+  scrollTo(0, 0);
+}
+
+// ---- sign in
+function showLogin(msg) { clearInterval(timer); $("#app").hidden = true; $("#login").hidden = false; $("#loginMsg").textContent = msg || ""; $("#loginMsg").hidden = !msg; }
+async function enter() {
+  const { data: ok, error } = await sb.rpc("ab_is_admin");
+  if (error) return showLogin("Couldn't check your access: " + error.message);
+  if (!ok) { await sb.auth.signOut({ scope: "local" }); return showLogin("This account doesn't have access to Always Bready mail."); }
+  $("#login").hidden = true; $("#app").hidden = false; show("inbox"); load();
+  clearInterval(timer); timer = setInterval(() => document.hidden || load(true), 60000);
+}
+$("#login").onsubmit = async (e) => {
+  e.preventDefault(); const f = e.target;
+  const { error } = await sb.auth.signInWithPassword({ email: f.email.value.trim(), password: f.password.value });
+  if (error) return showLogin(error.message);
+  f.reset(); enter();
+};
+$("#out").onclick = async () => { await sb.auth.signOut({ scope: "local" }); location.reload(); };
+
+// ---- inbox
+async function load(quiet) {
+  const { data, error } = await sb.from("ab_inbox").select("id,received_at,from_address,from_name,to_addresses,cc_addresses,received_for,reply_to,subject,attachments,auth,is_read,archived,replied_at").order("received_at", { ascending: false }).limit(500);
+  if (error) { if (!quiet) $("#list").innerHTML = `<p class="empty">Couldn't load the inbox: ${esc(error.message)}</p>`; return; }
+  const fresh = mails && data.some((m) => !m.is_read && !mails.some((o) => o.id === m.id));
+  mails = data; render(); if (quiet && fresh) toast("New email received");
+}
+const suspicious = (m) => { const a = m.auth || {}; return [a.spf, a.dkim, a.dmarc].some((r) => /^(fail|softfail)/i.test(String(r?.result ?? r?.status ?? r ?? ""))); };
+function render() {
+  const n = mails.filter((m) => !m.is_read && !m.archived).length; $("#unread").textContent = n ? ` (${n})` : "";
+  const f = $("#filter").value, q = $("#q").value.trim().toLowerCase();
+  const list = mails.filter((m) => (f === "archived" ? m.archived : !m.archived && (f !== "unread" || !m.is_read)) && [m.from_name, m.from_address, m.subject, ...m.to_addresses].join(" ").toLowerCase().includes(q));
+  $("#list").innerHTML = list.map((m) => `<button class="row${m.is_read ? "" : " unread"}" data-id="${m.id}"><span class="top"><b>${esc(m.from_name || m.from_address)}</b>${m.replied_at ? "<small>Replied</small>" : ""}${suspicious(m) ? '<small style="color:var(--red)">Check sender</small>' : ""}<time>${when(m.received_at)}</time></span><span class="subj">${esc(m.subject || "(no subject)")}${m.attachments.length ? " 📎" : ""}</span><small>To ${esc(m.to_addresses.join(", "))}</small></button>`).join("")
+    || `<p class="empty">${mails.length ? "No emails match." : `No emails yet. Mail sent to any ${DOMAIN} address will appear here.`}</p>`;
+  $$("[data-id]").forEach((b) => b.onclick = () => openMail(b.dataset.id));
+}
+$("#q").oninput = $("#filter").onchange = () => mails && render();
+$("#refresh").onclick = () => load();
+async function change(m, c) {
+  const { error } = await sb.from("ab_inbox").update(c).eq("id", m.id);
+  if (error) { toast(error.message); return false; }
+  Object.assign(m, c); const cur = mails.find((x) => x.id === m.id); if (cur) Object.assign(cur, c); render(); return true;
+}
+function parse(html) { return new DOMParser().parseFromString(html || "", "text/html"); }
+// Sandboxed: no scripts or forms; internet pictures load only on request, so senders can't track opens
+function frame(html, remote) {
+  const d = parse(html);
+  $$("script,base,meta,form,iframe,frame,object,embed,link", d).forEach((x) => x.remove());
+  $$("a,area", d).forEach((a) => { a.target = "_blank"; a.rel = "noopener noreferrer"; });
+  return `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:${remote ? " https:" : ""}; style-src 'unsafe-inline'; form-action 'none'"><meta name="referrer" content="no-referrer"><style>body{font:15px/1.5 Arial,sans-serif;margin:12px;overflow-wrap:anywhere}img{max-width:100%;height:auto}</style>${d.head.innerHTML}${d.body.innerHTML}`;
+}
+function plain(html) {
+  const d = parse(html); $$("style,script", d).forEach((x) => x.remove());
+  $$("br", d).forEach((x) => x.replaceWith("\n")); $$("p,div,tr,li,h1,h2,h3", d).forEach((x) => x.append("\n"));
+  return d.body.textContent.replace(/[ \t\u00a0]+/g, " ").replace(/ *\n */g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+async function openMail(id) {
+  const m = mails.find((x) => x.id === id), box = $("#read"); box.innerHTML = "<p>Loading…</p>"; show("read");
+  const seq = openSeq;
+  const { data: b, error } = await sb.from("ab_inbox").select("body_text,body_html").eq("id", id).maybeSingle();
+  if (seq !== openSeq) return;
+  if (error || !b) { box.innerHTML = `<p class="warn">Couldn't load this email. ${esc(error?.message)}</p>`; return; }
+  if (!m.is_read) change(m, { is_read: true });
+  box.innerHTML = `<h2>${esc(m.subject || "(no subject)")}</h2><p><b>${esc(m.from_name)}</b> ${esc(m.from_address)}<br><small>To ${esc(m.to_addresses.join(", "))}${m.cc_addresses.length ? " · CC " + esc(m.cc_addresses.join(", ")) : ""} · ${when(m.received_at)}</small></p>
+    ${suspicious(m) ? '<p class="warn"><b>Check the sender.</b> This email failed sender checks, so it may not be from who it says. Don\'t open links or pay anything without confirming first.</p>' : ""}
+    <div class="acts">${m.attachments.map((a, i) => a.path ? `<button data-file="${i}">📎 ${esc(a.filename)}</button>` : `<small>📎 ${esc(a.filename)}: ${esc(a.error || "not available")}</small>`).join("")}</div>
+    ${b.body_html ? `<iframe sandbox="allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" title="Email message"></iframe><p><button id="pics">Show pictures</button> <small>Hidden so senders can't tell you opened their email.</small></p>` : `<div class="text">${esc(b.body_text || "(This email has no text.)")}</div>`}
+    <div class="acts"><button class="main" data-act="reply">Reply</button><button data-act="all">Reply all</button><button data-act="fwd">Forward</button><button data-act="unread">Mark unread</button><button data-act="archive">${m.archived ? "Move to inbox" : "Archive"}</button><button class="del" data-act="delete">Delete</button></div>`;
+  if (b.body_html) { $("iframe", box).srcdoc = frame(b.body_html); $("#pics").onclick = (e) => { $("iframe", box).srcdoc = frame(b.body_html, true); e.target.parentElement.remove(); }; }
+  $$("[data-file]", box).forEach((x) => x.onclick = async () => {
+    const a = m.attachments[x.dataset.file];
+    const { data, error } = await sb.storage.from("ab-inbox").createSignedUrl(a.path, 300, { download: a.filename });
+    if (error) return toast(error.message); location.href = data.signedUrl;
+  });
+  $$("[data-act]", box).forEach((x) => x.onclick = async () => {
+    const act = x.dataset.act;
+    if (["reply", "all", "fwd"].includes(act)) return compose(m, b, act);
+    if (act === "unread") { if (await change(m, { is_read: false })) show("inbox"); return; }
+    if (act === "archive") { if (await change(m, { archived: !m.archived })) show("inbox"); return; }
+    if (!confirm("Delete this email and its attachments? This can't be undone.")) return;
+    // files first: if that fails the email stays, so nothing is orphaned
+    const paths = m.attachments.map((a) => a.path).filter(Boolean);
+    if (paths.length) { const { error } = await sb.storage.from("ab-inbox").remove(paths); if (error) return toast(error.message); }
+    const { error } = await sb.from("ab_inbox").delete().eq("id", m.id);
+    if (error) return toast(error.message);
+    mails = mails.filter((y) => y.id !== m.id); render(); show("inbox"); toast("Email deleted");
+  });
+}
+
+// ---- write
+const w = $("#write");
+function link(m) { replyId = m?.id || null; $("#replying").hidden = !m; $("#replying").textContent = m ? `Reply to ${m.from_address}` : ""; }
+function clearForm() { ["to", "cc", "subject", "body", "files"].forEach((n) => w[n].value = ""); link(); }
+function compose(m, b, act) {
+  clearForm();
+  const ours = (a) => a.toLowerCase().endsWith(DOMAIN), text = b.body_text || plain(b.body_html), s = m.subject;
+  const mine = [...m.received_for, ...m.to_addresses, ...m.cc_addresses].find(ours);
+  if (mine) w.from_local.value = mine.slice(0, -DOMAIN.length);
+  if (act === "fwd") {
+    w.subject.value = /^fwd?:/i.test(s) ? s : "Fwd: " + s;
+    w.body.value = `\n\n---------- Forwarded message ----------\nFrom: ${m.from_address}\nDate: ${when(m.received_at)}\nSubject: ${s}\n\n${text}`;
+    if (m.attachments.length) toast("Attachments aren't forwarded. Download and attach them again if needed.");
+  } else {
+    const to = m.reply_to.length ? m.reply_to : [m.from_address];
+    w.to.value = to.join(", ");
+    if (act === "all") w.cc.value = [...m.to_addresses, ...m.cc_addresses].filter((a) => !ours(a) && !to.includes(a)).join(", ");
+    w.subject.value = /^re:/i.test(s) ? s : "Re: " + s;
+    w.body.value = `\n\nOn ${when(m.received_at)}, ${m.from_name || m.from_address} wrote:\n${text.split("\n").map((l) => "> " + l).join("\n")}`;
+    link(m);
+  }
+  show("write"); w.body.focus(); w.body.setSelectionRange(0, 0);
+}
+const base64 = (f) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.split(",")[1] || ""); r.onerror = () => no(r.error); r.readAsDataURL(f); });
+$("#clear").onclick = clearForm;
+w.onsubmit = async (e) => {
+  e.preventDefault(); const files = [...w.files.files];
+  if (files.reduce((n, f) => n + f.size, 0) > 10485760) return toast("Attachments must total 10 MB or less.");
+  const btn = $("#send"); btn.disabled = true; btn.textContent = "Sending…";
+  let data, error;
+  try {
+    const attachments = await Promise.all(files.map(async (f) => ({ filename: f.name, content: await base64(f) })));
+    ({ data, error } = await sb.functions.invoke("ab-send-email", { body: { from_name: w.from_name.value, from_local: w.from_local.value, to: w.to.value, cc: w.cc.value, subject: w.subject.value, body: w.body.value, inbox_id: replyId, attachments } }));
+  } catch (x) { error = x; }
+  btn.disabled = false; btn.textContent = "Send email";
+  if (error || !data?.success) { const d = await error?.context?.json?.().catch(() => null); return toast(d?.error || error?.message || "The email wasn't sent."); }
+  clearForm(); toast("Email sent from " + data.from); load(true); tab("sent");
+};
+
+// ---- sent
+async function loadSent() {
+  const { data, error } = await sb.from("ab_emails").select("*").order("created_at", { ascending: false }).limit(200);
+  $("#sent").innerHTML = error ? `<p class="empty">Couldn't load sent emails: ${esc(error.message)}</p>` : data.map((m) => `<details class="card"><summary><b>${esc(m.subject)}</b>${m.status === "Failed" ? ' <b style="color:var(--red)">Not sent</b>' : ""}<br><small>To ${esc(m.to_addresses.join(", "))} · ${when(m.created_at)}</small></summary><p><small>From ${esc(m.from_address)}${m.attachments.length ? " · 📎 " + esc(m.attachments.join(", ")) : ""}</small></p>${m.error ? `<p class="warn">${esc(m.error)}</p>` : ""}<div class="text">${esc(m.body)}</div></details>`).join("") || '<p class="empty">No emails sent yet.</p>';
+}
+function tab(t) { show(t); if (t === "sent") loadSent(); }
+$$("[data-tab]").forEach((b) => b.onclick = () => tab(b.dataset.tab));
+
+sb.auth.getSession().then(({ data }) => data.session ? enter() : showLogin());
+</script>
+</body>
+</html>
